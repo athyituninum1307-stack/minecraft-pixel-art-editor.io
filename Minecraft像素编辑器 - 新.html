@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft像素编辑器 - 导入功能版</title>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #1a1a1a;
+            --grid-bg: #2d2d2d;
+            --grid-border: #3a3a3a;
+            --pixel-size: 20px;
+            --header-bg: rgba(30, 58, 95, 0.85);
+            --button-bg: #2e6b8a;
+            --button-clear: #8a362e;
+            --button-export: #4a8a2e;
+            --button-import: #7e3e8e;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', monospace;
+            background: linear-gradient(135deg, #0d0d0d 0%, #1a1a1a 100%);
+            color: #e0e0e0;
+            padding: 20px;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: var(--header-bg);
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.5);
+            border: 1px solid #3a6799;
+            position: relative;
+        }
+
+        header:before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: linear-gradient(90deg, #4db5bd, #5dacbd, #3d8cb0);
+        }
+
+        h1 {
+            color: #4db5bd;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.7);
+            font-size: 2.4em;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #a9d7e6;
+            font-size: 1.1em;
+            margin-top: 8px;
+        }
+
+        /* 编辑器界面布局 */
+        .editor-interface {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        /* 颜色选择区 */
+        .color-section {
+            background: #252525;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.4);
+            flex: 1;
+            min-width: 220px;
+            border: 1px solid #404040;
+        }
+
+        h2 {
+            color: #5dacbd;
+            margin-bottom: 18px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3a8799;
+        }
+
+        .color-picker {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .color-preview {
+            width: 100%;
+            height: 45px;
+            border-radius: 8px;
+            border: 2px solid #555;
+            background: #333;
+            margin: 15px 0;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.5);
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 45px;
+            border: none;
+            background: none;
+            cursor: pointer;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+
+        /* 颜色历史 */
+        .color-history {
+            margin-top: 25px;
+        }
+
+        .history-colors {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .history-color {
+            width: 35px;
+            height: 35px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid #555;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        .history-color:hover {
+            transform: scale(1.2);
+            border-color: #fff;
+            box-shadow: 0 0 12px rgba(255,255,255,0.4);
+            z-index: 2;
+        }
+
+        /* 画布区域 */
+        .canvas-section {
+            flex: 3;
+            min-width: 400px;
+        }
+        
+        .canvas-header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .grid-container {
+            background: var(--grid-bg);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+            overflow: auto;
+            border: 1px solid #3f3f3f;
+            max-width: 100%;
+        }
+
+        .pixel-grid {
+            display: grid;
+            gap: 1px;
+            width: fit-content;
+            margin: 0 auto;
+            border: 1px solid var(--grid-border);
+            background: var(--grid-border);
+        }
+
+        .pixel {
+            width: var(--pixel-size);
+            height: var(--pixel-size);
+            background: #3e3e3e;
+            cursor: pointer;
+            transition: all 0.15s;
+            position: relative;
+        }
+
+        .pixel:hover {
+            opacity: 0.8;
+            transform: scale(1.05);
+            z-index: 1;
+            box-shadow: 0 0 10px rgba(255,255,255,0.2);
+        }
+
+        /* 工具栏 */
+        .toolbar {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        button {
+            background: linear-gradient(to bottom, var(--button-bg), #1e4a6e);
+            color: white;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            transition: all 0.2s ease;
+            min-width: 130px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            border: 1px solid #3a8db0;
+        }
+
+        button:hover {
+            background: linear-gradient(to bottom, #3d8cb0, #2a5f85);
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+
+        #clearBtn { 
+            background: linear-gradient(to bottom, var(--button-clear), #6a2a25);
+            border: 1px solid #b0453d;
+        }
+        #clearBtn:hover { 
+            background: linear-gradient(to bottom, #b0453d, #8a362e); 
+        }
+
+        #exportBtn { 
+            background: linear-gradient(to bottom, var(--button-export), #3a6a25);
+            border: 1px solid #5db045;
+        }
+        #exportBtn:hover { 
+            background: linear-gradient(to bottom, #5db045, #4a8a2e); 
+        }
+        
+        #importBtn {
+            background: linear-gradient(to bottom, var(--button-import), #5a2a6a);
+            border: 1px solid #8c45b0;
+        }
+        #importBtn:hover { 
+            background: linear-gradient(to bottom, #9a45b0, #7a2a8a); 
+        }
+        
+        .size-toggle {
+            display: flex;
+            gap: 15px;
+            margin-left: auto;
+        }
+        
+        .size-btn {
+            background: #3e3e7e;
+            min-width: 100px;
+        }
+        
+        .size-btn.active {
+            background: linear-gradient(to bottom, #5d5daa, #3e3e7e);
+            box-shadow: 0 0 10px rgba(93, 93, 170, 0.6);
+        }
+        
+        /* 导入进度 */
+        .import-progress {
+            margin-top: 15px;
+            text-align: center;
+            display: none;
+        }
+        
+        #processingLabel {
+            color: #5dacbd;
+            font-weight: bold;
+        }
+
+        /* 导出预览 */
+        #previewContainer {
+            margin-top: 30px;
+            text-align: center;
+            padding: 20px;
+            background: #252525;
+            border-radius: 12px;
+            border: 1px solid #404040;
+        }
+
+        #previewTitle {
+            color: #b0c4de;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        #imagePreview {
+            max-width: 100%;
+            border: 1px solid #444;
+            border-radius: 6px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.7);
+            background: #1a1a1a;
+            padding: 10px;
+        }
+
+        .info {
+            background: #252a3a;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 30px;
+            font-size: 0.95em;
+            border: 1px solid #3a3f5a;
+        }
+
+        .key-shortcut {
+            display: inline-block;
+            background: #1e3a5f;
+            padding: 5px 12px;
+            border-radius: 5px;
+            margin: 0 7px;
+            font-weight: bold;
+            box-shadow: inset 0 -3px 5px rgba(0,0,0,0.2);
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 40px;
+            color: #8db5d1;
+            font-size: 0.95em;
+            padding: 15px;
+            border-top: 1px solid #2a3a4a;
+        }
+
+        @media (max-width: 850px) {
+            .editor-interface {
+                flex-direction: column;
+            }
+            
+            .pixel {
+                width: 15px;
+                height: 15px;
+            }
+            
+            .toolbar {
+                gap: 10px;
+            }
+            
+            button {
+                padding: 10px 15px;
+                min-width: 110px;
+                font-size: 0.9em;
+            }
+            
+            .size-toggle {
+                margin-left: 0;
+                justify-content: center;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>MINECRAFT像素编辑器</h1>
+            <p class="subtitle">16×16/32×32网格 + 导入导出功能</p>
+        </header>
+        
+        <div class="editor-interface">
+            <div class="color-section">
+                <h2>🎨 颜色选择</h2>
+                <div class="color-picker">
+                    <input type="color" id="colorInput" value="#ff4040">
+                    <div class="color-preview" id="colorPreview"></div>
+                </div>
+                
+                <div class="color-history">
+                    <h3>最近使用颜色</h3>
+                    <div class="history-colors" id="colorHistory"></div>
+                </div>
+            </div>
+            
+            <div class="canvas-section">
+                <div class="canvas-header">
+                    <h2>🖼️ 像素画布</h2>
+                    <div class="size-toggle">
+                        <button id="size16Btn" class="size-btn active">16×16</button>
+                        <button id="size32Btn" class="size-btn">32×32</button>
+                    </div>
+                </div>
+                
+                <div class="grid-container">
+                    <div class="pixel-grid" id="pixelGrid"></div>
+                </div>
+                
+                <div class="import-progress" id="importProgress">
+                    <div id="processingLabel">正在处理图片...</div>
+                </div>
+                
+                <div class="toolbar">
+                    <button id="clearBtn">🗑️ 清空画布</button>
+                    <button id="undoBtn">↩️ 撤销操作</button>
+                    <button id="importBtn">📤 导入图片</button>
+                    <button id="exportBtn">💾 导出图片</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="previewContainer" style="display:none">
+            <h3 id="previewTitle">导出预览</h3>
+            <img id="imagePreview" alt="像素画预览图">
+        </div>
+        
+        <div class="info">
+            <h3>ℹ️ 使用说明</h3>
+            <p>• 使用网格切换按钮在16×16和32×32之间切换</p>
+            <p>• <strong>新功能</strong>：导入您之前导出的图片并继续编辑</p>
+            <p>• 16→32转换：1像素扩展为4个独立像素</p>
+            <p>• 32→16转换：4像素混合成一个新颜色</p>
+            <p>• 点击或拖动绘制 - 撤销：<span class="key-shortcut">Cmd+Z</span></p>
+        </div>
+        
+        <footer>
+            <p>© 2025 Minecraft像素编辑器升级版 | 支持导入导出功能</p>
+        </footer>
+        
+        <!-- 隐形的文件输入 -->
+        <input type="file" id="fileInput" accept=".png">
+    </div>
+    
+    <script>
+        // 初始化变量
+        const SMALL_GRID_SIZE = 16;
+        const LARGE_GRID_SIZE = 32;
+        const HISTORY_SIZE = 50;
+        const colorHistory = [];
+        let currentColor = '#ff4040';
+        let isDrawing = false;
+        let drawingHistory = [];
+        let redoStack = [];
+        let gridSize = SMALL_GRID_SIZE; // 默认网格大小
+
+        // DOM 元素
+        const colorInput = document.getElementById('colorInput');
+        const colorPreview = document.getElementById('colorPreview');
+        const colorHistoryElem = document.getElementById('colorHistory');
+        const pixelGrid = document.getElementById('pixelGrid');
+        const clearBtn = document.getElementById('clearBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const importBtn = document.getElementById('importBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const fileInput = document.getElementById('fileInput');
+        const size16Btn = document.getElementById('size16Btn');
+        const size32Btn = document.getElementById('size32Btn');
+        const previewContainer = document.getElementById('previewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const importProgress = document.getElementById('importProgress');
+        const processingLabel = document.getElementById('processingLabel');
+
+        // 初始化画布
+        function initGrid(initialState = null) {
+            pixelGrid.innerHTML = '';
+            drawingHistory = [];
+            redoStack = [];
+            
+            // 设置网格布局
+            pixelGrid.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            
+            for (let i = 0; i < gridSize * gridSize; i++) {
+                const pixel = document.createElement('div');
+                pixel.className = 'pixel';
+                pixel.dataset.index = i;
+                pixel.addEventListener('mousedown', startDrawing);
+                pixel.addEventListener('touchstart', startDrawing);
+                pixel.addEventListener('mouseenter', drawPixel);
+                pixel.addEventListener('touchmove', handleTouchMove);
+                pixelGrid.appendChild(pixel);
+                
+                // 如果提供了初始状态，则应用颜色
+                if (initialState && i < initialState.length) {
+                    pixel.style.backgroundColor = initialState[i];
+                }
+            }
+            
+            // 更新UI按钮状态
+            size16Btn.classList.toggle('active', gridSize === SMALL_GRID_SIZE);
+            size32Btn.classList.toggle('active', gridSize === LARGE_GRID_SIZE);
+            
+            // 调整像素大小
+            document.documentElement.style.setProperty(
+                '--pixel-size', 
+                gridSize === SMALL_GRID_SIZE ? '25px' : '18px'
+            );
+        }
+
+        // 初始化事件监听器
+        function initEvents() {
+            // 颜色选择
+            colorInput.addEventListener('input', function() {
+                currentColor = this.value;
+                colorPreview.style.backgroundColor = currentColor;
+                addToColorHistory(currentColor);
+            });
+
+            // 按钮功能
+            clearBtn.addEventListener('click', clearGrid);
+            undoBtn.addEventListener('click', undoLastAction);
+            exportBtn.addEventListener('click', exportAsImage);
+            importBtn.addEventListener('click', () => fileInput.click());
+            
+            // 文件导入
+            fileInput.addEventListener('change', handleImageUpload);
+            
+            // 网格大小切换
+            size16Btn.addEventListener('click', () => changeGridSize(SMALL_GRID_SIZE));
+            size32Btn.addEventListener('click', () => changeGridSize(LARGE_GRID_SIZE));
+            
+            // 全局鼠标事件
+            document.addEventListener('mouseup', stopDrawing);
+            document.addEventListener('touchend', stopDrawing);
+            
+            // 键盘快捷键
+            document.addEventListener('keydown', function(e) {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+                    undoLastAction();
+                    e.preventDefault();
+                }
+            });
+        }
+
+        // 颜色管理
+        function updateColorPreview() {
+            colorPreview.style.backgroundColor = currentColor;
+        }
+
+        function addToColorHistory(color) {
+            if (!colorHistory.includes(color)) {
+                colorHistory.unshift(color);
+                if (colorHistory.length > 12) colorHistory.pop();
+                renderColorHistory();
+            }
+        }
+
+        function renderColorHistory() {
+            colorHistoryElem.innerHTML = '';
+            colorHistory.forEach(color => {
+                const colorElem = document.createElement('div');
+                colorElem.className = 'history-color';
+                colorElem.style.backgroundColor = color;
+                colorElem.addEventListener('click', () => {
+                    currentColor = color;
+                    colorInput.value = color;
+                    updateColorPreview();
+                });
+                colorHistoryElem.appendChild(colorElem);
+            });
+        }
+
+        // 绘画功能
+        function startDrawing(e) {
+            e.preventDefault();
+            isDrawing = true;
+            drawPixel(e);
+        }
+
+        function handleTouchMove(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const pixelElem = document.elementFromPoint(touch.clientX, touch.clientY);
+            if (pixelElem && pixelElem.classList.contains('pixel')) {
+                drawPixel({ target: pixelElem });
+            }
+        }
+
+        function drawPixel(e) {
+            if (!isDrawing && e.type !== 'mousedown') return;
+            const pixel = e.target;
+            if (pixel.classList.contains('pixel')) {
+                saveHistory();
+                pixel.style.backgroundColor = currentColor;
+            }
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        // 网格大小切换
+        function changeGridSize(newSize) {
+            if (newSize === gridSize) return;
+            
+            // 获取当前网格状态
+            const currentState = Array.from(pixelGrid.children).map(
+                pixel => pixel.style.backgroundColor || 'transparent'
+            );
+            
+            // 转换网格状态
+            let newState;
+            if (newSize === LARGE_GRID_SIZE && gridSize === SMALL_GRID_SIZE) {
+                // 16×16 → 32×32：每个像素扩展为2×2相同颜色
+                newState = expandGrid(currentState);
+            } else if (newSize === SMALL_GRID_SIZE && gridSize === LARGE_GRID_SIZE) {
+                // 32×32 → 16×16：2×2像素区域混合为一个颜色
+                newState = compressGrid(currentState);
+            }
+            
+            // 更新网格大小并初始化
+            gridSize = newSize;
+            initGrid(newState);
+        }
+
+        // 16×16 → 32×32 网格扩展函数
+        function expandGrid(originalState) {
+            const newState = [];
+            
+            // 原始网格尺寸和新网格尺寸
+            const oldSize = SMALL_GRID_SIZE;
+            const newSize = LARGE_GRID_SIZE;
+            
+            for (let y = 0; y < oldSize; y++) {
+                for (let x = 0; x < oldSize; x++) {
+                    // 获取原始网格中的像素颜色
+                    const originalIndex = y * oldSize + x;
+                    const color = originalState[originalIndex] || 'transparent';
+                    
+                    // 计算在新网格中的起始位置
+                    const newX = x * 2;
+                    const newY = y * 2;
+                    
+                    // 在新网格中填充2×2区域（4个像素）
+                    for (let dy = 0; dy < 2; dy++) {
+                        for (let dx = 0; dx < 2; dx++) {
+                            const idx = (newY + dy) * newSize + (newX + dx);
+                            newState[idx] = color;
+                        }
+                    }
+                }
+            }
+            
+            return newState;
+        }
+
+        // 32×32 → 16×16 网格压缩函数
+        function compressGrid(originalState) {
+            const newState = [];
+            
+            // 原始网格尺寸和新网格尺寸
+            const oldSize = LARGE_GRID_SIZE;
+            const newSize = SMALL_GRID_SIZE;
+            
+            for (let y = 0; y < newSize; y++) {
+                for (let x = 0; x < newSize; x++) {
+                    // 计算在原始网格中的2×2区域起始位置
+                    const startX = x * 2;
+                    const startY = y * 2;
+                    
+                    // 收集2×2区域内的4个像素
+                    const pixels = [];
+                    for (let dy = 0; dy < 2; dy++) {
+                        for (let dx = 0; dx < 2; dx++) {
+                            const idx = (startY + dy) * oldSize + (startX + dx);
+                            pixels.push(originalState[idx]);
+                        }
+                    }
+                    
+                    // 计算混合颜色
+                    newState.push(blendColors(pixels));
+                }
+            }
+            
+            return newState;
+        }
+
+        // 颜色混合函数（取2×2区域的RGBA平均值）
+        function blendColors(colors) {
+            // 过滤透明和无效值
+            const validColors = colors.filter(color => 
+                color && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)');
+            
+            if (validColors.length === 0) return 'transparent';
+            
+            // 准备存储RGBA总和
+            let rSum = 0, gSum = 0, bSum = 0, aSum = 0;
+            let count = 0;
+            
+            // 提取每个颜色的RGBA值
+            validColors.forEach(color => {
+                // 将颜色字符串转换为数值
+                let r, g, b, a = 1;
+                
+                if (color.startsWith('rgb')) {
+                    const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+                    if (match) {
+                        r = parseInt(match[1]);
+                        g = parseInt(match[2]);
+                        b = parseInt(match[3]);
+                        a = match[4] ? parseFloat(match[4]) : 1;
+                    }
+                } else if (color.startsWith('#')) {
+                    if (color.length === 7) {
+                        r = parseInt(color.slice(1, 3), 16);
+                        g = parseInt(color.slice(3, 5), 16);
+                        b = parseInt(color.slice(5, 7), 16);
+                    } else if (color.length === 4) {
+                        r = parseInt(color[1] + color[1], 16);
+                        g = parseInt(color[2] + color[2], 16);
+                        b = parseInt(color[3] + color[3], 16);
+                    }
+                }
+                
+                // 添加到总和
+                if (r !== undefined) {
+                    rSum += r;
+                    gSum += g;
+                    bSum += b;
+                    aSum += a;
+                    count++;
+                }
+            });
+            
+            if (count === 0) return 'transparent';
+            
+            // 计算平均值并返回新颜色
+            const rAvg = Math.round(rSum / count);
+            const gAvg = Math.round(gSum / count);
+            const bAvg = Math.round(bSum / count);
+            const aAvg = aSum / count;
+            
+            // 如果完全不透明，返回rgb格式
+            if (aAvg >= 0.999) {
+                return `rgb(${rAvg}, ${gAvg}, ${bAvg})`;
+            } else {
+                return `rgba(${rAvg}, ${gAvg}, ${bAvg}, ${aAvg.toFixed(2)})`;
+            }
+        }
+
+        // 历史记录管理
+        function saveHistory() {
+            const gridState = Array.from(pixelGrid.children).map(pixel => 
+                pixel.style.backgroundColor || 'transparent'
+            );
+            drawingHistory.push(JSON.stringify(gridState));
+            if (drawingHistory.length > HISTORY_SIZE) drawingHistory.shift();
+            redoStack = [];
+        }
+
+        // 撤销操作
+        function undoLastAction() {
+            if (drawingHistory.length === 0) return;
+            
+            redoStack.push(JSON.stringify(
+                Array.from(pixelGrid.children).map(p => p.style.backgroundColor || 'transparent')
+            ));
+            
+            const lastState = JSON.parse(drawingHistory.pop());
+            applyGridState(lastState);
+        }
+
+        function applyGridState(state) {
+            pixelGrid.childNodes.forEach((pixel, index) => {
+                pixel.style.backgroundColor = state[index];
+            });
+        }
+
+        // 工具功能
+        function clearGrid() {
+            if (confirm("确定要清空整个画布吗？")) {
+                saveHistory();
+                pixelGrid.childNodes.forEach(pixel => {
+                    pixel.style.backgroundColor = 'transparent';
+                });
+            }
+        }
+
+        // 图片导入功能
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            // 重置文件输入
+            fileInput.value = '';
+            
+            // 验证文件类型
+            if (!file.type.match('image/png')) {
+                alert('请选择PNG格式的图片文件');
+                return;
+            }
+            
+            // 显示处理提示
+            importProgress.style.display = 'block';
+            processingLabel.textContent = "正在分析图片...";
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    processingLabel.textContent = "正在提取像素数据...";
+                    
+                    setTimeout(() => {
+                        try {
+                            // 创建Canvas分析图片
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            
+                            // 确定网格尺寸（基于宽高比例）
+                            const detectedSize = detectGridSize(img);
+                            
+                            // 调整画布大小
+                            canvas.width = detectedSize;
+                            canvas.height = detectedSize;
+                            
+                            // 缩小图片到网格尺寸（处理放大导出的图片）
+                            ctx.drawImage(img, 0, 0, detectedSize, detectedSize);
+                            
+                            // 提取像素数据
+                            const imageData = ctx.getImageData(0, 0, detectedSize, detectedSize);
+                            const pixels = imageData.data;
+                            
+                            // 转换为颜色数组
+                            const colors = [];
+                            for (let i = 0; i < pixels.length; i += 4) {
+                                const r = pixels[i];
+                                const g = pixels[i + 1];
+                                const b = pixels[i + 2];
+                                const a = pixels[i + 3] / 255;
+                                
+                                // 如果完全透明，存储为'transparent'
+                                if (a < 0.1) {
+                                    colors.push('transparent');
+                                } else {
+                                    // 保存为RGBA格式
+                                    colors.push(`rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`);
+                                }
+                            }
+                            
+                            // 设置网格为检测到的尺寸
+                            gridSize = detectedSize;
+                            initGrid(colors);
+                            
+                            // 切换到检测到的网格尺寸按钮
+                            size16Btn.classList.toggle('active', detectedSize === SMALL_GRID_SIZE);
+                            size32Btn.classList.toggle('active', detectedSize === LARGE_GRID_SIZE);
+                            
+                            processingLabel.textContent = "图片导入成功！";
+                        } catch (error) {
+                            processingLabel.textContent = "图片处理出错：" + error.message;
+                        }
+                        
+                        // 2秒后隐藏进度条
+                        setTimeout(() => {
+                            importProgress.style.display = 'none';
+                        }, 2000);
+                    }, 100); // 短延迟让用户看到进度更新
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 检测图片中网格的尺寸（16×16或32×32）
+        function detectGridSize(img) {
+            const width = img.width;
+            const height = img.height;
+            
+            // 检查图片是否是放大4倍的（如之前导出的）
+            if (width === SMALL_GRID_SIZE * 4 && height === SMALL_GRID_SIZE * 4) {
+                return SMALL_GRID_SIZE;
+            }
+            if (width === LARGE_GRID_SIZE * 4 && height === LARGE_GRID_SIZE * 4) {
+                return LARGE_GRID_SIZE;
+            }
+            
+            // 如果图片与网格原始大小接近，直接返回
+            if (Math.abs(width - SMALL_GRID_SIZE) <= 2 && 
+                Math.abs(height - SMALL_GRID_SIZE) <= 2) {
+                return SMALL_GRID_SIZE;
+            }
+            if (Math.abs(width - LARGE_GRID_SIZE) <= 2 && 
+                Math.abs(height - LARGE_GRID_SIZE) <= 2) {
+                return LARGE_GRID_SIZE;
+            }
+            
+            // 默认使用32×32网格
+            return LARGE_GRID_SIZE;
+        }
+
+        // 导出功能
+        function exportAsImage() {
+            // 显示预览区并滚动到可视区域
+            previewContainer.style.display = 'block';
+            previewContainer.scrollIntoView({ behavior: 'smooth' });
+            
+            // 创建用于导出的临时容器
+            const exportContainer = document.createElement('div');
+            exportContainer.style.position = 'absolute';
+            exportContainer.style.left = '-9999px';
+            exportContainer.style.width = (gridSize * 15) + 'px';
+            exportContainer.style.height = (gridSize * 15) + 'px';
+            
+            // 创建无间隙的临时网格
+            const tempGrid = document.createElement('div');
+            tempGrid.style.display = 'grid';
+            tempGrid.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            tempGrid.style.width = '100%';
+            tempGrid.style.height = '100%';
+            
+            // 复制所有像素颜色到临时网格
+            const pixels = pixelGrid.children;
+            for (let i = 0; i < pixels.length; i++) {
+                const pixel = pixels[i];
+                const tempPixel = document.createElement('div');
+                tempPixel.style.width = '100%';
+                tempPixel.style.height = '100%';
+                tempPixel.style.backgroundColor = pixel.style.backgroundColor || '#3e3e3e';
+                tempGrid.appendChild(tempPixel);
+            }
+            
+            exportContainer.appendChild(tempGrid);
+            document.body.appendChild(exportContainer);
+            
+            // 使用html2canvas生成图片（无间隙）
+            html2canvas(tempGrid, {
+                scale: 4,
+                backgroundColor: null,
+                logging: false
+            }).then(canvas => {
+                // 显示预览
+                imagePreview.src = canvas.toDataURL('image/png');
+                
+                // 创建下载链接
+                const downloadLink = document.createElement('a');
+                downloadLink.href = canvas.toDataURL('image/png');
+                downloadLink.download = `minecraft-pixel-art-${gridSize}x${gridSize}-${Date.now()}.png`;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+                
+                // 清理临时元素
+                document.body.removeChild(exportContainer);
+            });
+        }
+
+        // 初始化应用
+        window.onload = function() {
+            initGrid();
+            initEvents();
+            updateColorPreview();
+            
+            // 添加一些初始颜色
+            addToColorHistory('#ff4040'); // 红色
+            addToColorHistory('#40ff40'); // 绿色
+            addToColorHistory('#4040ff'); // 蓝色
+            addToColorHistory('#ffff00'); // 黄色
+            addToColorHistory('#ff7f00'); // 橙色
+            addToColorHistory('#9400d3'); // 紫色
+            addToColorHistory('#00ffff'); // 青色
+            addToColorHistory('#ff1493'); // 粉色
+        };
+    </script>
+</body>
+</html>
